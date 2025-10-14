@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { TimeSchedulerComponent } from './time-scheduler.component';
+import { FormsModule } from '@angular/forms';
 
 describe('TimeSchedulerComponent', () => {
   let component: TimeSchedulerComponent;
@@ -8,7 +9,7 @@ describe('TimeSchedulerComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [TimeSchedulerComponent]
+      imports: [TimeSchedulerComponent, FormsModule]
     })
     .compileComponents();
 

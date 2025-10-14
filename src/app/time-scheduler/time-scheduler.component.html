@@ -57,49 +57,43 @@
       <!-- Schedule Segments -->
       <div class="segment schedule-segment"
            *ngFor="let segment of segments"
-           [style.left.%]="segment ? getPosition(segment.startHour, segment.startMin) : 0"
-           [style.width.%]="segment ? (getPosition(segment.endHour, segment.endMin) - getPosition(segment.startHour, segment.startMin)) : 0"
-           (click)="segment ? editSegment(segment, null) : null">
+           [style.left.%]="getPosition(segment.startHour, segment.startMin)"
+           [style.width.%]="(getPosition(segment.endHour, segment.endMin) - getPosition(segment.startHour, segment.startMin))"
+           (click)="onSegmentClick($event, segment, null)">
         
         <div class="resize-handle resize-start"
-             *ngIf="segment"
-             (mousedown)="segment ? onSegmentMouseDown($event, segment, null, 'resize-start') : null">
+             (mousedown)="onSegmentMouseDown($event, segment, null, 'resize-start')">
         </div>
 
         <div class="segment-body"
-             *ngIf="segment"
-             (mousedown)="segment ? onSegmentMouseDown($event, segment, null, 'move') : null">
-          <div class="segment-name">{{ segment?.name || '' }}</div>
-          <div class="segment-time" *ngIf="segment">{{ formatTime(segment.startHour, segment.startMin) }} - {{ formatTime(segment.endHour, segment.endMin) }}</div>
+             (mousedown)="onSegmentMouseDown($event, segment, null, 'move')">
+          <div class="segment-name">{{ segment.name }}</div>
+          <div class="segment-time">{{ formatTime(segment.startHour, segment.startMin) }} - {{ formatTime(segment.endHour, segment.endMin) }}</div>
         </div>
 
         <div class="resize-handle resize-end"
-             *ngIf="segment"
-             (mousedown)="segment ? onSegmentMouseDown($event, segment, null, 'resize-end') : null">
+             (mousedown)="onSegmentMouseDown($event, segment, null, 'resize-end')">
         </div>
 
         <!-- Break Segments -->
         <div class="segment break-segment"
-             *ngFor="let breakSeg of (segment?.breaks || [])"
+             *ngFor="let breakSeg of segment.breaks || []"
              [style.left.%]="getBreakSegmentLeft(segment, breakSeg)"
              [style.width.%]="getBreakSegmentWidth(segment, breakSeg)"
-             (click)="$event.stopPropagation(); breakSeg ? editSegment(breakSeg, segment?.id || null) : null">
+             (click)="$event.stopPropagation(); onSegmentClick($event, breakSeg, segment.id)">
           
           <div class="resize-handle resize-start"
-               *ngIf="breakSeg"
-               (mousedown)="breakSeg ? onSegmentMouseDown($event, breakSeg, segment?.id || null, 'resize-start') : null">
+               (mousedown)="onSegmentMouseDown($event, breakSeg, segment.id, 'resize-start')">
           </div>
 
           <div class="segment-body"
-               *ngIf="breakSeg"
-               (mousedown)="breakSeg ? onSegmentMouseDown($event, breakSeg, segment?.id || null, 'move') : null">
-            <div class="segment-name">{{ breakSeg?.name || '' }}</div>
-            <div class="segment-time" *ngIf="breakSeg">{{ formatTime(breakSeg.startHour, breakSeg.startMin) }} - {{ formatTime(breakSeg.endHour, breakSeg.endMin) }}</div>
+               (mousedown)="onSegmentMouseDown($event, breakSeg, segment.id, 'move')">
+            <div class="segment-name">{{ breakSeg.name }}</div>
+            <div class="segment-time">{{ formatTime(breakSeg.startHour, breakSeg.startMin) }} - {{ formatTime(breakSeg.endHour, breakSeg.endMin) }}</div>
           </div>
 
           <div class="resize-handle resize-end"
-               *ngIf="breakSeg"
-               (mousedown)="breakSeg ? onSegmentMouseDown($event, breakSeg, segment?.id || null, 'resize-end') : null">
+               (mousedown)="onSegmentMouseDown($event, breakSeg, segment.id, 'resize-end')">
           </div>
         </div>
       </div>
@@ -109,7 +103,7 @@
   <!-- Edit Popup -->
   <div class="edit-popup" *ngIf="editingSegment">
     <div class="popup-header">
-      <h3>{{ editingSegment?.type === 'schedule' ? 'Edit Schedule' : 'Edit Break' }}</h3>
+      <h3>{{ editingSegment.type === 'schedule' ? 'Edit Schedule' : 'Edit Break' }}</h3>
       <button class="close-btn" (click)="cancelEdit()">×</button>
     </div>
 
@@ -117,7 +111,7 @@
       <div class="form-group">
         <label>Name</label>
         <input type="text" 
-               [(ngModel)]="editingSegment!.name"
+               [(ngModel)]="editingSegment.name"
                placeholder="Segment name">
       </div>
 
@@ -126,13 +120,13 @@
           <label>Start Time</label>
           <div class="time-inputs">
             <input type="number" 
-                   [(ngModel)]="editingSegment!.startHour"
+                   [(ngModel)]="editingSegment.startHour"
                    min="0" 
                    max="23" 
                    placeholder="HH">
             <span>:</span>
             <input type="number" 
-                   [(ngModel)]="editingSegment!.startMin"
+                   [(ngModel)]="editingSegment.startMin"
                    min="0" 
                    max="59" 
                    placeholder="MM">
@@ -143,13 +137,13 @@
           <label>End Time</label>
           <div class="time-inputs">
             <input type="number" 
-                   [(ngModel)]="editingSegment!.endHour"
+                   [(ngModel)]="editingSegment.endHour"
                    min="0" 
                    max="23" 
                    placeholder="HH">
             <span>:</span>
             <input type="number" 
-                   [(ngModel)]="editingSegment!.endMin"
+                   [(ngModel)]="editingSegment.endMin"
                    min="0" 
                    max="59" 
                    placeholder="MM">
@@ -160,9 +154,9 @@
       <div class="form-actions">
         <button class="btn btn-primary" (click)="saveEdit()">Save</button>
         <button class="btn btn-secondary" (click)="cancelEdit()">Cancel</button>
-        <button class="btn btn-danger" (click)="editingSegment ? deleteSegment(editingSegment.id, editingParentId) : null">Delete</button>
+        <button class="btn btn-danger" (click)="deleteSegment(editingSegment.id, editingParentId)">Delete</button>
         <button class="btn btn-add-break" 
-                *ngIf="editingSegment?.type === 'schedule' && editingParentId === null"
+                *ngIf="editingSegment.type === 'schedule' && editingParentId === null"
                 (click)="onAddBreakClick()">Add Break</button>
       </div>
     </div>

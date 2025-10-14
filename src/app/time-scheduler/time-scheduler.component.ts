@@ -40,6 +40,8 @@ export class TimeSchedulerComponent {
   dragStartTime: number = 0;
   originalStart: number = 0;
   originalEnd: number = 0;
+  dragThreshold: number = 5; // Minimum pixel movement to be considered a drag
+  dragDistance: number = 0; // Track how far we've moved
 
   onTimeChange(): void {
     console.log('Time changed:', this.startTime, this.endTime);
@@ -84,8 +86,7 @@ export class TimeSchedulerComponent {
     return (Math.abs(this.selection.end - this.selection.start) / 24) * 100;
   }
 
-  getBreakSegmentLeft(segment: TimeSegment | undefined, breakSeg: TimeSegment | undefined): number {
-    if (!segment || !breakSeg) return 0;
+  getBreakSegmentLeft(segment: TimeSegment, breakSeg: TimeSegment): number {
     const startPos = this.getPosition(segment.startHour, segment.startMin);
     const breakStartPos = this.getPosition(breakSeg.startHour, breakSeg.startMin);
     const segmentWidth = this.getPosition(segment.endHour, segment.endMin) - startPos;
@@ -93,8 +94,7 @@ export class TimeSchedulerComponent {
     return ((breakStartPos - startPos) / segmentWidth) * 100;
   }
 
-  getBreakSegmentWidth(segment: TimeSegment | undefined, breakSeg: TimeSegment | undefined): number {
-    if (!segment || !breakSeg) return 0;
+  getBreakSegmentWidth(segment: TimeSegment, breakSeg: TimeSegment): number {
     const startPos = this.getPosition(segment.startHour, segment.startMin);
     const segmentWidth = this.getPosition(segment.endHour, segment.endMin) - startPos;
     if (segmentWidth === 0) return 0;
@@ -172,6 +172,7 @@ export class TimeSchedulerComponent {
     this.dragType = 'selection';
     this.dragStartX = x;
     this.dragStartTime = time;
+    this.dragDistance = 0; // Reset drag distance
     
     // Initialize selection
     this.selection = {
@@ -197,7 +198,8 @@ export class TimeSchedulerComponent {
     const percent = (x / rect.width) * 100;
     const time = this.getTimeFromPosition(percent);
     
-    this.isDragging = true;
+    this.isDragging = false; // Reset dragging state
+    this.dragDistance = 0; // Reset drag distance
     this.dragType = action as any;
     this.dragSegment = segment;
     this.dragParentId = parentId;
@@ -214,10 +216,18 @@ export class TimeSchedulerComponent {
     event.preventDefault();
   }
 
+  // New method to handle segment clicks with drag detection
+  onSegmentClick(event: MouseEvent, segment: TimeSegment, parentId: string | null): void {
+    // Only trigger edit if we're not in a dragging state
+    if (!this.isDragging) {
+      this.editSegment(segment, parentId);
+    }
+  }
+
   // Global mouse move handler
   @HostListener('document:mousemove', ['$event'])
   onMouseMove(event: MouseEvent): void {
-    if (!this.isDragging) return;
+    if (!this.dragType) return; // Only process if we have a drag type
     
     const timeline = document.querySelector('.timeline-container');
     if (!timeline) return;
@@ -226,6 +236,14 @@ export class TimeSchedulerComponent {
     const x = event.clientX - rect.left;
     const percent = Math.max(0, Math.min(100, (x / rect.width) * 100)); // Clamp between 0 and 100
     const time = this.getTimeFromPosition(percent);
+    
+    // Calculate drag distance
+    this.dragDistance = Math.abs(x - this.dragStartX);
+    
+    // If we've moved beyond the threshold, we're dragging
+    if (this.dragDistance > this.dragThreshold) {
+      this.isDragging = true;
+    }
     
     if (this.dragType === 'selection' && this.selection) {
       // Update selection
@@ -276,12 +294,9 @@ export class TimeSchedulerComponent {
   // Global mouse up handler
   @HostListener('document:mouseup', ['$event'])
   onMouseUp(event: MouseEvent): void {
-    if (!this.isDragging) return;
-    
     // Store the drag type before resetting it
     const dragType = this.dragType;
     
-    this.isDragging = false;
     this.dragType = null;
     this.dragSegment = null;
     this.dragParentId = null;
