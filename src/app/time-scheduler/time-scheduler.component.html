@@ -1,0 +1,176 @@
+<div class="scheduler-container">
+  <div class="scheduler-header">
+    <h2>Time Range Scheduler</h2>
+    <p class="instructions">Click and drag on the timeline to create schedule segments</p>
+  </div>
+
+  <!-- Time Inputs Section -->
+  <div class="time-inputs-section">
+    <div class="form-group">
+      <label>Start Time</label>
+      <input type="text" 
+             [(ngModel)]="startTimeInput" 
+             placeholder="HH:MM AM/PM"
+             class="time-input">
+    </div>
+    <div class="form-group">
+      <label>End Time</label>
+      <input type="text" 
+             [(ngModel)]="endTimeInput" 
+             placeholder="HH:MM AM/PM"
+             class="time-input">
+    </div>
+  </div>
+
+  <!-- Timeline Section -->
+  <div class="timeline-wrapper">
+    <!-- Hour Markers -->
+    <div class="hour-markers">
+      <div class="hour-marker" *ngFor="let hour of [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23]"
+           [style.left.%]="(hour / 24) * 100">
+        <span class="hour-label">{{ hour === 0 ? '12am' : hour === 12 ? '12pm' : hour < 12 ? hour + 'am' : (hour - 12) + 'pm' }}</span>
+      </div>
+      <!-- Add the 24th hour marker (midnight) at the end -->
+      <div class="hour-marker" style="left: 100%">
+        <span class="hour-label">12am</span>
+      </div>
+    </div>
+
+    <!-- Timeline Container -->
+    <div class="timeline-container" 
+         (mousedown)="onTimelineMouseDown($event)">
+      
+      <!-- Selection Range -->
+      <div class="selection-range" 
+           *ngIf="selection"
+           [style.left.%]="getSelectionLeft()"
+           [style.width.%]="getSelectionWidth()">
+      </div>
+
+      <!-- Breaks within Selection -->
+      <div class="selection-break"
+           *ngFor="let break of getSelectionBreaks()"
+           [style.left.%]="break.left"
+           [style.width.%]="break.width">
+      </div>
+
+      <!-- Schedule Segments -->
+      <div class="segment schedule-segment"
+           *ngFor="let segment of segments"
+           [style.left.%]="segment ? getPosition(segment.startHour, segment.startMin) : 0"
+           [style.width.%]="segment ? (getPosition(segment.endHour, segment.endMin) - getPosition(segment.startHour, segment.startMin)) : 0"
+           (click)="segment ? editSegment(segment, null) : null">
+        
+        <div class="resize-handle resize-start"
+             *ngIf="segment"
+             (mousedown)="segment ? onSegmentMouseDown($event, segment, null, 'resize-start') : null">
+        </div>
+
+        <div class="segment-body"
+             *ngIf="segment"
+             (mousedown)="segment ? onSegmentMouseDown($event, segment, null, 'move') : null">
+          <div class="segment-name">{{ segment?.name || '' }}</div>
+          <div class="segment-time" *ngIf="segment">{{ formatTime(segment.startHour, segment.startMin) }} - {{ formatTime(segment.endHour, segment.endMin) }}</div>
+        </div>
+
+        <div class="resize-handle resize-end"
+             *ngIf="segment"
+             (mousedown)="segment ? onSegmentMouseDown($event, segment, null, 'resize-end') : null">
+        </div>
+
+        <!-- Break Segments -->
+        <div class="segment break-segment"
+             *ngFor="let breakSeg of (segment?.breaks || [])"
+             [style.left.%]="getBreakSegmentLeft(segment, breakSeg)"
+             [style.width.%]="getBreakSegmentWidth(segment, breakSeg)"
+             (click)="$event.stopPropagation(); breakSeg ? editSegment(breakSeg, segment?.id || null) : null">
+          
+          <div class="resize-handle resize-start"
+               *ngIf="breakSeg"
+               (mousedown)="breakSeg ? onSegmentMouseDown($event, breakSeg, segment?.id || null, 'resize-start') : null">
+          </div>
+
+          <div class="segment-body"
+               *ngIf="breakSeg"
+               (mousedown)="breakSeg ? onSegmentMouseDown($event, breakSeg, segment?.id || null, 'move') : null">
+            <div class="segment-name">{{ breakSeg?.name || '' }}</div>
+            <div class="segment-time" *ngIf="breakSeg">{{ formatTime(breakSeg.startHour, breakSeg.startMin) }} - {{ formatTime(breakSeg.endHour, breakSeg.endMin) }}</div>
+          </div>
+
+          <div class="resize-handle resize-end"
+               *ngIf="breakSeg"
+               (mousedown)="breakSeg ? onSegmentMouseDown($event, breakSeg, segment?.id || null, 'resize-end') : null">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Popup -->
+  <div class="edit-popup" *ngIf="editingSegment">
+    <div class="popup-header">
+      <h3>{{ editingSegment?.type === 'schedule' ? 'Edit Schedule' : 'Edit Break' }}</h3>
+      <button class="close-btn" (click)="cancelEdit()">×</button>
+    </div>
+
+    <div class="popup-body">
+      <div class="form-group">
+        <label>Name</label>
+        <input type="text" 
+               [(ngModel)]="editingSegment!.name"
+               placeholder="Segment name">
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Start Time</label>
+          <div class="time-inputs">
+            <input type="number" 
+                   [(ngModel)]="editingSegment!.startHour"
+                   min="0" 
+                   max="23" 
+                   placeholder="HH">
+            <span>:</span>
+            <input type="number" 
+                   [(ngModel)]="editingSegment!.startMin"
+                   min="0" 
+                   max="59" 
+                   placeholder="MM">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>End Time</label>
+          <div class="time-inputs">
+            <input type="number" 
+                   [(ngModel)]="editingSegment!.endHour"
+                   min="0" 
+                   max="23" 
+                   placeholder="HH">
+            <span>:</span>
+            <input type="number" 
+                   [(ngModel)]="editingSegment!.endMin"
+                   min="0" 
+                   max="59" 
+                   placeholder="MM">
+          </div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn-primary" (click)="saveEdit()">Save</button>
+        <button class="btn btn-secondary" (click)="cancelEdit()">Cancel</button>
+        <button class="btn btn-danger" (click)="editingSegment ? deleteSegment(editingSegment.id, editingParentId) : null">Delete</button>
+        <button class="btn btn-add-break" 
+                *ngIf="editingSegment?.type === 'schedule' && editingParentId === null"
+                (click)="onAddBreakClick()">Add Break</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Data Output -->
+  <div class="data-output">
+    <h3>Data Output (JSON)</h3>
+    <pre>{{ getDataJSON() }}</pre>
+  </div>
+</div>
