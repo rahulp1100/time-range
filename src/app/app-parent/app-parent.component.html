@@ -1,0 +1,14 @@
+<div class="parent-container">
+  <h1>Parent Component</h1>
+  <p>This is a parent component that uses the TimeSchedulerComponent as a child.</p>
+  
+  <div class="segments-info">
+    <h2>Current Segments:</h2>
+    <pre>{{ segments | json }}</pre>
+  </div>
+  
+  <app-time-scheduler 
+    [segments]="segments" 
+    (segmentsChange)="onSegmentsChange($event)">
+  </app-time-scheduler>
+</div>

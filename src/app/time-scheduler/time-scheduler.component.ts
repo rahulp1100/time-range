@@ -1,4 +1,4 @@
-import { Component, HostListener } from '@angular/core';
+import { Component, HostListener, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
@@ -21,12 +21,14 @@ interface TimeSegment {
   styleUrl: './time-scheduler.component.css'
 })
 export class TimeSchedulerComponent {
+  @Input() segments: TimeSegment[] = [];
+  @Output() segmentsChange = new EventEmitter<TimeSegment[]>();
+  
   startTime: string = '';
   endTime: string = '';
   startTimeInput: string = ''; 
   endTimeInput: string = '';  
   
-  segments: TimeSegment[] = [];
   selection: { start: number; end: number } | null = null;
   editingSegment: TimeSegment | null = null;
   editingParentId: string | null = null;
@@ -273,6 +275,9 @@ export class TimeSchedulerComponent {
         this.dragSegment.startMin = start.minutes;
         this.dragSegment.endHour = end.hours;
         this.dragSegment.endMin = end.minutes;
+        
+        // Emit changes
+        this.emitSegmentsChange();
       }
     } else if (this.dragType === 'resize-start' && this.dragSegment) {
       // Resize segment start
@@ -281,6 +286,9 @@ export class TimeSchedulerComponent {
       
       this.dragSegment.startHour = start.hours;
       this.dragSegment.startMin = start.minutes;
+      
+      // Emit changes
+      this.emitSegmentsChange();
     } else if (this.dragType === 'resize-end' && this.dragSegment) {
       // Resize segment end
       const newEnd = Math.max(time, this.originalStart + 0.25); // Prevent negative width
@@ -288,6 +296,9 @@ export class TimeSchedulerComponent {
       
       this.dragSegment.endHour = end.hours;
       this.dragSegment.endMin = end.minutes;
+      
+      // Emit changes
+      this.emitSegmentsChange();
     }
   }
 
@@ -322,7 +333,9 @@ export class TimeSchedulerComponent {
           breaks: []
         };
         
-        this.segments.push(newSegment);
+        // Add new segment to the array
+        this.segments = [...this.segments, newSegment];
+        this.emitSegmentsChange();
         
         // Update input fields with the created segment's times
         this.startTimeInput = this.formatTime(startHM.hours, startHM.minutes);
@@ -373,25 +386,35 @@ export class TimeSchedulerComponent {
       // Editing a schedule segment
       const index = this.segments.findIndex(s => s.id === this.editingSegment!.id);
       if (index !== -1) {
-        this.segments[index] = {...this.editingSegment};
+        const updatedSegments = [...this.segments];
+        updatedSegments[index] = {...this.editingSegment};
+        this.segments = updatedSegments;
       }
     }
     
+    this.emitSegmentsChange();
     this.cancelEdit();
   }
 
   deleteSegment(id: string, parentId: string | null): void {
     if (parentId) {
       // Delete a break segment
-      const parent = this.segments.find(s => s.id === parentId);
-      if (parent && parent.breaks) {
-        parent.breaks = parent.breaks.filter(b => b.id !== id);
-      }
+      const updatedSegments = this.segments.map(segment => {
+        if (segment.id === parentId && segment.breaks) {
+          return {
+            ...segment,
+            breaks: segment.breaks.filter(b => b.id !== id)
+          };
+        }
+        return segment;
+      });
+      this.segments = updatedSegments;
     } else {
       // Delete a schedule segment
       this.segments = this.segments.filter(s => s.id !== id);
     }
     
+    this.emitSegmentsChange();
     this.cancelEdit();
   }
 
@@ -418,7 +441,19 @@ export class TimeSchedulerComponent {
       type: 'break'
     };
     
-    segment.breaks.push(newBreak);
+    // Update the segment with the new break
+    const updatedSegments = this.segments.map(seg => {
+      if (seg.id === segment.id) {
+        return {
+          ...seg,
+          breaks: [...(seg.breaks || []), newBreak]
+        };
+      }
+      return seg;
+    });
+    
+    this.segments = updatedSegments;
+    this.emitSegmentsChange();
   }
 
   generateId(): string {
@@ -427,5 +462,9 @@ export class TimeSchedulerComponent {
 
   getDataJSON(): string {
     return JSON.stringify(this.segments, null, 2);
+  }
+  
+  private emitSegmentsChange(): void {
+    this.segmentsChange.emit(this.segments);
   }
 }

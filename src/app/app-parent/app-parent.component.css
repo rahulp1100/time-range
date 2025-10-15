@@ -1,0 +1,22 @@
+.parent-container {
+  padding: 20px;
+  font-family: Arial, sans-serif;
+}
+
+.segments-info {
+  margin: 20px 0;
+  padding: 15px;
+  background-color: #f5f5f5;
+  border-radius: 5px;
+}
+
+.segments-info h2 {
+  margin-top: 0;
+}
+
+pre {
+  background-color: #fff;
+  padding: 10px;
+  border-radius: 3px;
+  overflow-x: auto;
+}
